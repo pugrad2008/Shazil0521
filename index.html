@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Shazil's Pong</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%;
+      background: #071a0e;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Courier New', Courier, monospace;
+      color: #e8f5ec;
+      padding: 1rem 0;
+    }
+    #app { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%; max-width: 660px; padding: 0 12px; }
+
+    #setup-screen { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; width: 100%; max-width: 420px; }
+    .pk-sub  { font-size: 0.65rem; letter-spacing: 0.22em; text-transform: uppercase; color: #4caf7d; text-align: center; }
+    .pk-title { font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 400; letter-spacing: 0.18em; text-transform: uppercase; text-align: center; line-height: 1.1; }
+    .pk-crescent { font-size: 1rem; color: #4caf7d; letter-spacing: 0.3em; text-align: center; margin-top: 4px; }
+
+    .player-inputs { display: flex; flex-direction: column; gap: 0.9rem; width: 100%; }
+    .player-field { display: flex; flex-direction: column; gap: 5px; }
+    .player-field label { font-size: 0.65rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(232,245,236,0.5); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .dot-l { background: #1b5e37; } .dot-r { background: #4caf7d; }
+    .player-field input {
+      background: rgba(255,255,255,0.05); border: 1px solid #2e7d52; color: #e8f5ec;
+      border-radius: 6px; padding: 10px 14px; font-family: inherit; font-size: 16px; width: 100%;
+      outline: none; transition: border-color .15s;
+    }
+    .player-field input:focus { border-color: #4caf7d; }
+    .player-field input::placeholder { color: rgba(232,245,236,0.3); }
+
+    #start-btn {
+      width: 100%; padding: 14px; background: #1b5e37; color: #e8f5ec; border: none; border-radius: 6px;
+      font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0.15em;
+      text-transform: uppercase; cursor: pointer; transition: background .15s; -webkit-tap-highlight-color: transparent;
+    }
+    #start-btn:hover, #start-btn:active { background: #2e7d52; }
+    .hint { font-size: 0.65rem; color: rgba(232,245,236,0.3); letter-spacing: 0.1em; text-align: center; line-height: 2; }
+
+    #game-screen { display: none; flex-direction: column; align-items: center; gap: 0.5rem; width: 100%; }
+    #scoreboard { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0.3rem 0.5rem; }
+    .player-score { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .player-name-tag { font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(232,245,236,0.45); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .score-num { font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 400; line-height: 1; color: #4caf7d; }
+    .sb-divider { color: rgba(232,245,236,0.2); font-size: 1.2rem; }
+
+    #canvas-wrap { position: relative; border: 1px solid #2e7d52; border-radius: 8px; overflow: hidden; width: 100%; aspect-ratio: 620 / 380; }
+    #game-canvas { display: block; width: 100%; height: 100%; background: #071a0e; }
+    #overlay {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; background: rgba(7,26,14,.9); gap: 0.6rem;
+    }
+    #overlay-title { font-size: clamp(1rem, 4vw, 1.5rem); letter-spacing: 0.2em; text-transform: uppercase; color: #e8f5ec; padding: 0 1rem; text-align: center; }
+    #overlay-crescent { font-size: 0.9rem; color: #4caf7d; letter-spacing: 0.3em; }
+    #overlay-sub { font-size: 0.62rem; letter-spacing: 0.14em; text-transform: uppercase; color: #4caf7d; text-align: center; padding: 0 1rem; }
+
+    #touch-controls { display: none; width: 100%; gap: 10px; margin-top: 4px; }
+    #touch-controls.show { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tc-side { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+    .tc-col { display: flex; flex-direction: column; gap: 6px; }
+    .tc-label { font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(232,245,236,0.4); text-align: center; }
+    .tc-btn {
+      background: rgba(27,94,55,0.35); border: 1px solid #2e7d52; color: #4caf7d;
+      border-radius: 6px; font-family: inherit; font-size: 1.4rem; cursor: pointer;
+      user-select: none; -webkit-user-select: none; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+      height: clamp(48px, 10vw, 64px); transition: background .1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tc-btn:active, .tc-btn.pressed { background: rgba(46,125,82,0.6); }
+
+    #bottom-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 2px; }
+    #controls-row { font-size: 0.58rem; color: rgba(232,245,236,0.3); letter-spacing: 0.1em; text-transform: uppercase; display: none; }
+    @media (min-width: 540px) { #controls-row { display: flex; gap: 1.2rem; } }
+    #reset-btn {
+      background: transparent; border: 1px solid #2e7d52; color: #4caf7d;
+      padding: 8px 16px; border-radius: 6px; font-family: inherit;
+      font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    #reset-btn:active { background: rgba(46,125,82,0.3); }
+    #pause-btn {
+      display: none; background: #1b5e37; border: none; color: #e8f5ec;
+      padding: 8px 16px; border-radius: 6px; font-family: inherit;
+      font-size: 0.65rem; letter-spacing: 0.12em; text-transform: uppercase;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    #pause-btn.show { display: block; }
+    #pause-btn:active { background: #2e7d52; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="setup-screen">
+    <div>
+      <div class="pk-sub">by Shazil</div>
+      <div class="pk-title">Shazil's Pong</div>
+      <div class="pk-crescent">☽ ★</div>
+    </div>
+    <div class="player-inputs">
+      <div class="player-field">
+        <label><span class="dot dot-l"></span>Player 1 — left (W/S or touch)</label>
+        <input id="p1-name" type="text" placeholder="Player 1" maxlength="16" />
+      </div>
+      <div class="player-field">
+        <label><span class="dot dot-r"></span>Player 2 — right (↑/↓ or touch)</label>
+        <input id="p2-name" type="text" placeholder="Player 2" maxlength="16" />
+      </div>
+    </div>
+    <button id="start-btn">Start Game</button>
+    <div class="hint">First to 7 points wins · Space or button to pause</div>
+  </div>
+
+  <div id="game-screen">
+    <div id="scoreboard">
+      <div class="player-score">
+        <div class="player-name-tag" id="name-left">Player 1</div>
+        <div class="score-num" id="score-left">0</div>
+      </div>
+      <div class="sb-divider">—</div>
+      <div class="player-score">
+        <div class="player-name-tag" id="name-right">Player 2</div>
+        <div class="score-num" id="score-right">0</div>
+      </div>
+    </div>
+
+    <div id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="overlay">
+        <div id="overlay-title">Shazil's Pong</div>
+        <div id="overlay-crescent">☽ ★</div>
+        <div id="overlay-sub">Press Space or tap ▲▼ to start</div>
+      </div>
+    </div>
+
+    <div id="touch-controls">
+      <div class="tc-col">
+        <div class="tc-label" id="tc-label-l">Player 1</div>
+        <div class="tc-side">
+          <button class="tc-btn" id="p1up">▲</button>
+          <button class="tc-btn" id="p1dn">▼</button>
+        </div>
+      </div>
+      <div class="tc-col">
+        <div class="tc-label" id="tc-label-r">Player 2</div>
+        <div class="tc-side">
+          <button class="tc-btn" id="p2up">▲</button>
+          <button class="tc-btn" id="p2dn">▼</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottom-row">
+      <button id="reset-btn">← New Game</button>
+      <div id="controls-row"><span>W/S left</span><span>↑/↓ right</span><span>Space pause</span></div>
+      <button id="pause-btn">Pause</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const setupScreen  = document.getElementById('setup-screen');
+  const gameScreen   = document.getElementById('game-screen');
+  const startBtn     = document.getElementById('start-btn');
+  const resetBtn     = document.getElementById('reset-btn');
+  const pauseBtn     = document.getElementById('pause-btn');
+  const canvas       = document.getElementById('game-canvas');
+  const ctx          = canvas.getContext('2d');
+  const overlay      = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlaySub   = document.getElementById('overlay-sub');
+  const scoreLeftEl  = document.getElementById('score-left');
+  const scoreRightEl = document.getElementById('score-right');
+  const nameLeftEl   = document.getElementById('name-left');
+  const nameRightEl  = document.getElementById('name-right');
+  const touchControls= document.getElementById('touch-controls');
+  const tcLabelL     = document.getElementById('tc-label-l');
+  const tcLabelR     = document.getElementById('tc-label-r');
+  const canvasWrap   = document.getElementById('canvas-wrap');
+
+  const LW=620,LH=380,WIN=7,PW=10,PH=70,BR=7,POFF=18;
+  const BG='#071a0e',P1COL='#1b5e37',P2COL='#4caf7d',BALLCOL='#e8f5ec';
+  let state,keys={},animId,paused=false,gameOver=false,started=false,scale=1;
+
+  function resizeCanvas(){
+    const w=canvasWrap.getBoundingClientRect().width||canvasWrap.offsetWidth;
+    canvas.width=Math.floor(w); canvas.height=Math.floor(w*LH/LW); scale=canvas.width/LW;
+  }
+
+  function resetBall(dir=0){
+    const a=(Math.random()*.6-.3),dx=dir===0?(Math.random()<.5?1:-1):dir;
+    return{x:LW/2,y:LH/2,vx:dx*5.5*Math.cos(a),vy:5.5*Math.sin(a)};
+  }
+  function initState(n1,n2){
+    return{
+      p1:{name:n1,x:POFF,y:LH/2-PH/2,score:0},
+      p2:{name:n2,x:LW-POFF-PW,y:LH/2-PH/2,score:0},
+      ball:resetBall()
+    };
+  }
+
+  function draw(){
+    const s=scale;
+    ctx.fillStyle=BG; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.setLineDash([5*s,8*s]); ctx.strokeStyle='rgba(76,175,125,0.15)'; ctx.lineWidth=1.5*s;
+    ctx.beginPath(); ctx.moveTo(canvas.width/2,0); ctx.lineTo(canvas.width/2,canvas.height); ctx.stroke();
+    ctx.setLineDash([]);
+    if(!state) return;
+    const{p1,p2,ball}=state;
+    ctx.fillStyle=P1COL; ctx.beginPath(); ctx.roundRect(p1.x*s,p1.y*s,PW*s,PH*s,3*s); ctx.fill();
+    ctx.fillStyle=P2COL; ctx.beginPath(); ctx.roundRect(p2.x*s,p2.y*s,PW*s,PH*s,3*s); ctx.fill();
+    ctx.fillStyle=BALLCOL; ctx.beginPath(); ctx.arc(ball.x*s,ball.y*s,BR*s,0,Math.PI*2); ctx.fill();
+  }
+
+  function update(){
+    if(!state||paused||gameOver||!started) return;
+    const{p1,p2,ball}=state;
+    if(keys['w']||keys['W']||keys['p1up'])  p1.y-=5.5;
+    if(keys['s']||keys['S']||keys['p1dn'])  p1.y+=5.5;
+    if(keys['ArrowUp']||keys['p2up'])        p2.y-=5.5;
+    if(keys['ArrowDown']||keys['p2dn'])      p2.y+=5.5;
+    p1.y=Math.max(0,Math.min(LH-PH,p1.y));
+    p2.y=Math.max(0,Math.min(LH-PH,p2.y));
+    ball.x+=ball.vx; ball.y+=ball.vy;
+    if(ball.y-BR<=0){ball.y=BR;ball.vy*=-1;}
+    if(ball.y+BR>=LH){ball.y=LH-BR;ball.vy*=-1;}
+    function hit(px,py){return ball.x-BR<px+PW&&ball.x+BR>px&&ball.y>py&&ball.y<py+PH;}
+    if(ball.vx<0&&hit(p1.x,p1.y)){
+      ball.x=p1.x+PW+BR;
+      const rel=(ball.y-(p1.y+PH/2))/(PH/2),sp=Math.min(Math.sqrt(ball.vx**2+ball.vy**2)*1.04,14);
+      ball.vx=Math.abs(Math.cos(rel*.9)*sp); ball.vy=Math.sin(rel*.9)*sp;
+    }
+    if(ball.vx>0&&hit(p2.x,p2.y)){
+      ball.x=p2.x-BR;
+      const rel=(ball.y-(p2.y+PH/2))/(PH/2),sp=Math.min(Math.sqrt(ball.vx**2+ball.vy**2)*1.04,14);
+      ball.vx=-Math.abs(Math.cos(rel*.9)*sp); ball.vy=Math.sin(rel*.9)*sp;
+    }
+    if(ball.x+BR<0){p2.score++;scoreRightEl.textContent=p2.score;checkWin();if(!gameOver){Object.assign(state.ball,resetBall(1));started=false;showOverlay('','Tap ▲▼ or Space to continue');}}
+    if(ball.x-BR>LW){p1.score++;scoreLeftEl.textContent=p1.score;checkWin();if(!gameOver){Object.assign(state.ball,resetBall(-1));started=false;showOverlay('','Tap ▲▼ or Space to continue');}}
+  }
+
+  function checkWin(){
+    if(state.p1.score>=WIN){gameOver=true;showOverlay(state.p1.name+' wins!','Tap New Game below');pauseBtn.classList.remove('show');}
+    else if(state.p2.score>=WIN){gameOver=true;showOverlay(state.p2.name+' wins!','Tap New Game below');pauseBtn.classList.remove('show');}
+  }
+  function showOverlay(t,s){overlay.style.display='flex';overlayTitle.textContent=t||"Shazil's Pong";overlaySub.textContent=s||'Press Space or tap to start';}
+  function hideOverlay(){overlay.style.display='none';}
+
+  function togglePause(){
+    if(!state||gameOver) return;
+    if(!started){started=true;hideOverlay();return;}
+    paused=!paused;
+    pauseBtn.textContent=paused?'Resume':'Pause';
+    paused?showOverlay('Paused','Tap Resume to continue'):hideOverlay();
+  }
+
+  function loop(){update();draw();animId=requestAnimationFrame(loop);}
+
+  startBtn.addEventListener('click',()=>{
+    const n1=document.getElementById('p1-name').value.trim()||'Player 1';
+    const n2=document.getElementById('p2-name').value.trim()||'Player 2';
+    nameLeftEl.textContent=n1; nameRightEl.textContent=n2;
+    tcLabelL.textContent=n1; tcLabelR.textContent=n2;
+    scoreLeftEl.textContent='0'; scoreRightEl.textContent='0';
+    state=initState(n1,n2); keys={}; paused=false; gameOver=false; started=false;
+    setupScreen.style.display='none'; gameScreen.style.display='flex';
+    touchControls.classList.add('show'); pauseBtn.classList.add('show'); pauseBtn.textContent='Pause';
+    setTimeout(()=>{resizeCanvas();draw();},50);
+    showOverlay("Shazil's Pong",'Press Space or tap ▲▼ to start');
+    if(animId) cancelAnimationFrame(animId); loop();
+  });
+
+  resetBtn.addEventListener('click',()=>{
+    if(animId) cancelAnimationFrame(animId);
+    gameScreen.style.display='none'; touchControls.classList.remove('show');
+    pauseBtn.classList.remove('show'); setupScreen.style.display='flex'; state=null;
+  });
+
+  pauseBtn.addEventListener('click',togglePause);
+
+  document.addEventListener('keydown',e=>{
+    keys[e.key]=true;
+    if(e.key===' '){e.preventDefault();togglePause();}
+    if(['ArrowUp','ArrowDown'].includes(e.key)) e.preventDefault();
+  });
+  document.addEventListener('keyup',e=>{keys[e.key]=false;});
+
+  function bindTouchBtn(id,key){
+    const el=document.getElementById(id);
+    function on(e){e.preventDefault();keys[key]=true;el.classList.add('pressed');
+      if(!started&&!gameOver&&state){started=true;hideOverlay();}
+    }
+    function off(e){e.preventDefault();keys[key]=false;el.classList.remove('pressed');}
+    el.addEventListener('touchstart',on,{passive:false});
+    el.addEventListener('touchend',off,{passive:false});
+    el.addEventListener('touchcancel',off,{passive:false});
+    el.addEventListener('mousedown',on);
+    el.addEventListener('mouseup',off);
+    el.addEventListener('mouseleave',off);
+  }
+  bindTouchBtn('p1up','p1up'); bindTouchBtn('p1dn','p1dn');
+  bindTouchBtn('p2up','p2up'); bindTouchBtn('p2dn','p2dn');
+
+  if(typeof ResizeObserver!=='undefined'){
+    new ResizeObserver(()=>{if(state){resizeCanvas();if(!animId) draw();}}).observe(canvasWrap);
+  }
+  window.addEventListener('resize',()=>{if(state){resizeCanvas();if(!animId) draw();}});
+  draw();
+</script>
+</body>
+</html>
